@@ -14,20 +14,20 @@ on:
 permissions:
   contents: write
 
+# Évite que plusieurs générations concurrentes publient le même PDF.
+concurrency:
+  group: cv-pdf-main
+  cancel-in-progress: true
+
 jobs:
   generate-pdf:
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v4
-
-      - name: Synchroniser avec la dernière version de main
-        run: |
-          git fetch origin main
-          git reset --hard origin/main
+        uses: actions/checkout@v7
 
       - name: Installer Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -36,17 +36,33 @@ jobs:
           npm install
           npx playwright install --with-deps chromium
 
-      - name: Générer le PDF
-        run: npm run generate:pdf
-
-      - name: Enregistrer le PDF s'il a changé
+      - name: Générer et publier le PDF depuis le dernier commit
         run: |
-          if git diff --quiet -- assets/docs/CV_Jean-Marie_Cardoso.pdf; then
-            echo "Le PDF est déjà à jour."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/docs/CV_Jean-Marie_Cardoso.pdf
-          git commit -m "Mise à jour automatique du PDF du CV"
-          git push
+
+          # Si main progresse pendant la génération, recommencer sur la bonne version.
+          for attempt in 1 2 3; do
+            echo "Tentative $attempt sur la dernière version de main"
+            git fetch origin main
+            git reset --hard origin/main
+
+            npm run generate:pdf
+
+            if git diff --quiet -- assets/docs/CV_Jean-Marie_Cardoso.pdf; then
+              echo "Le PDF est déjà à jour."
+              exit 0
+            fi
+
+            git add assets/docs/CV_Jean-Marie_Cardoso.pdf
+            git commit -m "Mise à jour automatique du PDF du CV"
+            if git push origin HEAD:main; then
+              echo "PDF publié sur main."
+              exit 0
+            fi
+
+            echo "Nouveau commit détecté sur main ; régénération du PDF."
+          done
+
+          echo "Impossible de publier le PDF après trois tentatives."
+          exit 1
