@@ -1,0 +1,47 @@
+name: Générer le PDF du CV
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "scripts/generate-pdf.mjs"
+      - "package.json"
+      - ".github/workflows/generate-cv-pdf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer Playwright
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Générer le PDF
+        run: npm run generate:pdf
+
+      - name: Enregistrer le PDF s'il a changé
+        run: |
+          if git diff --quiet -- assets/docs/CV_Jean-Marie_Cardoso.pdf; then
+            echo "Le PDF est déjà à jour."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/docs/CV_Jean-Marie_Cardoso.pdf
+          git commit -m "Mise à jour automatique du PDF du CV"
+          git push
