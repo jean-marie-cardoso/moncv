@@ -1,0 +1,10 @@
+{
+  "name": "moncv",
+  "private": true,
+  "scripts": {
+    "generate:pdf": "node scripts/generate-pdf.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0"
+  }
+}
